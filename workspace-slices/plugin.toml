@@ -4,9 +4,10 @@ version = "1.2.0"
 plugin_api = 54
 author = "msereda07"
 license = "MIT"
-tags = ["workspaces", "bar", "umbriel", "niri", "scrolling"]
+dependencies = []
+tags = ["bar", "service", "indicator", "umbriel", "niri"]
 icon = "layout-rows"
-description = "Scrolling-layout workspace minimap with viewport-aligned stacked slices, app icons inside tiles or beside slices, and customizable colors and geometry."
+description = "Viewport-aligned scrolling workspace minimap with app icons inside tiles or beside slices for Umbriel and niri."
 
 [[service]]
 id = "service"

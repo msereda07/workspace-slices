@@ -1,77 +1,107 @@
 {
-  "settings.app_icons.label": "App icons",
-  "settings.app_icons.description": "Which workspaces expand to show app icons (inside tiles or beside slices)",
-  "settings.app_icons.options.active": "Current workspace",
-  "settings.app_icons.options.all": "All workspaces",
-  "settings.app_icons.options.none": "None (slices only)",
-
-  "settings.icon_placement.label": "Icon placement",
-  "settings.icon_placement.description": "Render app icons inside each column tile or alongside the slice strip",
-  "settings.icon_placement.options.inside": "Inside tiles",
-  "settings.icon_placement.options.beside": "Beside slices",
-
-  "settings.icon_size.label": "Icon size",
-  "settings.icon_size.description": "Target app icon size in pixels (auto-clamps to fit bar thickness)",
-
-  "settings.max_icons.label": "Max icons per row",
-  "settings.max_icons.description": "Maximum icons shown on one row before collapsing extras into a +N badge",
-
-  "settings.group_icons.label": "Group duplicate apps",
-  "settings.group_icons.description": "Show one icon per application on each workspace instead of one per window",
-
-  "settings.dim_unfocused_icons.label": "Dim unfocused icons",
-  "settings.dim_unfocused_icons.description": "Lower opacity on icons that are not the focused window",
-
-  "settings.use_theme_colors.label": "Use theme colors",
-  "settings.use_theme_colors.description": "Follow the active Noctalia color palette automatically",
-
-  "settings.highlight_focused_column.label": "Highlight focused column",
-  "settings.highlight_focused_column.description": "Visually separate the focused column from other on-screen columns",
-
-  "settings.active_color.label": "Active on-screen color",
-  "settings.active_color.description": "Color for visible columns on the active workspace",
-
-  "settings.focused_color.label": "Focused column color",
-  "settings.focused_color.description": "Accent color for the currently focused column",
-
-  "settings.offscreen_color.label": "Off-screen column color",
-  "settings.offscreen_color.description": "Base color for scrolled-out columns on the active workspace",
-
-  "settings.inactive_color.label": "Inactive workspace color",
-  "settings.inactive_color.description": "Base color for non-active workspace slices",
-
-  "settings.urgent_color.label": "Urgent color",
-  "settings.urgent_color.description": "Highlight color for urgent workspaces and windows",
-
-  "settings.offscreen_opacity.label": "Off-screen opacity (%)",
-  "settings.offscreen_opacity.description": "Opacity of columns scrolled outside the viewport band",
-
-  "settings.inactive_opacity.label": "Inactive workspace opacity (%)",
-  "settings.inactive_opacity.description": "Opacity of inactive workspace strips",
-
-  "settings.strip_width.label": "Strip width",
-  "settings.strip_width.description": "Horizontal width of the minimap slice strip in pixels",
-
-  "settings.slice_thickness.label": "Slice thickness",
-  "settings.slice_thickness.description": "Height of each slice bar in pixels",
-
-  "settings.row_gap.label": "Row gap",
-  "settings.row_gap.description": "Vertical spacing between workspace rows in pixels",
-
-  "settings.column_gap.label": "Column gap",
-  "settings.column_gap.description": "Horizontal spacing between column segments on the active workspace",
-
-  "settings.corner_radius.label": "Corner radius",
-  "settings.corner_radius.description": "Corner radius in pixels for slice bars and column tiles (0 for square, higher for pill-shaped)",
-
-  "settings.show_empty_workspaces.label": "Show empty workspaces",
-  "settings.show_empty_workspaces.description": "Keep workspaces with no windows visible as a faint viewport-width slice",
-
-  "settings.window_gap.label": "Compositor window gap",
-  "settings.window_gap.description": "Matches niri layout { gaps } for accurate scroll estimation",
-
-  "tooltip.workspace": "Workspace {name} ({count} windows)",
-  "tooltip.workspace_one": "Workspace {name} (1 window)",
-  "tooltip.workspace_empty": "Workspace {name} (empty)",
-  "tooltip.unsupported": "Workspace Slices requires Umbriel or niri"
+  "settings": {
+    "app_icons": {
+      "label": "App icons",
+      "description": "Which workspaces expand to show app icons (inside tiles or beside slices)",
+      "options": {
+        "active": "Current workspace",
+        "all": "All workspaces",
+        "none": "None (slices only)"
+      }
+    },
+    "icon_placement": {
+      "label": "Icon placement",
+      "description": "Render app icons inside each column tile or alongside the slice strip",
+      "options": {
+        "inside": "Inside tiles",
+        "beside": "Beside slices"
+      }
+    },
+    "icon_size": {
+      "label": "Icon size",
+      "description": "Target app icon size in pixels (auto-clamps to fit bar thickness)"
+    },
+    "max_icons": {
+      "label": "Max icons per row",
+      "description": "Maximum icons shown on one row before collapsing extras into a +N badge"
+    },
+    "group_icons": {
+      "label": "Group duplicate apps",
+      "description": "Show one icon per application on each workspace instead of one per window"
+    },
+    "dim_unfocused_icons": {
+      "label": "Dim unfocused icons",
+      "description": "Lower opacity on icons that are not the focused window"
+    },
+    "use_theme_colors": {
+      "label": "Use theme colors",
+      "description": "Follow the active Noctalia color palette automatically"
+    },
+    "highlight_focused_column": {
+      "label": "Highlight focused column",
+      "description": "Visually separate the focused column from other on-screen columns"
+    },
+    "active_color": {
+      "label": "Active on-screen color",
+      "description": "Color for visible columns on the active workspace"
+    },
+    "focused_color": {
+      "label": "Focused column color",
+      "description": "Accent color for the currently focused column"
+    },
+    "offscreen_color": {
+      "label": "Off-screen column color",
+      "description": "Base color for scrolled-out columns on the active workspace"
+    },
+    "inactive_color": {
+      "label": "Inactive workspace color",
+      "description": "Base color for non-active workspace slices"
+    },
+    "urgent_color": {
+      "label": "Urgent color",
+      "description": "Highlight color for urgent workspaces and windows"
+    },
+    "offscreen_opacity": {
+      "label": "Off-screen opacity (%)",
+      "description": "Opacity of columns scrolled outside the viewport band"
+    },
+    "inactive_opacity": {
+      "label": "Inactive workspace opacity (%)",
+      "description": "Opacity of inactive workspace strips"
+    },
+    "strip_width": {
+      "label": "Strip width",
+      "description": "Horizontal width of the minimap slice strip in pixels"
+    },
+    "slice_thickness": {
+      "label": "Slice thickness",
+      "description": "Height of each slice bar in pixels"
+    },
+    "row_gap": {
+      "label": "Row gap",
+      "description": "Vertical spacing between workspace rows in pixels"
+    },
+    "column_gap": {
+      "label": "Column gap",
+      "description": "Horizontal spacing between column segments on the active workspace"
+    },
+    "corner_radius": {
+      "label": "Corner radius",
+      "description": "Corner radius in pixels for slice bars and column tiles (0 for square, higher for pill-shaped)"
+    },
+    "show_empty_workspaces": {
+      "label": "Show empty workspaces",
+      "description": "Keep workspaces with no windows visible as a faint viewport-width slice"
+    },
+    "window_gap": {
+      "label": "Compositor window gap",
+      "description": "Matches niri layout { gaps } for accurate scroll estimation"
+    }
+  },
+  "tooltip": {
+    "workspace": "Workspace {name} ({count} windows)",
+    "workspace_one": "Workspace {name} (1 window)",
+    "workspace_empty": "Workspace {name} (empty)",
+    "unsupported": "Workspace Slices requires Umbriel or niri"
+  }
 }

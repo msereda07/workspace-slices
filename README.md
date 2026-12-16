@@ -2,12 +2,9 @@
 
 A scrolling-layout workspace minimap plugin for **Noctalia v5** (Umbriel & niri) and **DMS / Dux Shell** (niri).
 
-```text
-Icons inside tiles (current)      Icons beside slices (all)        Slices only (none)
-  ━━━━━━━━━                         ━━━━━━━    [🎵]                  ━━━━━━━
-  [ 🦊 ][ 💻 ][ 💬 ]                ███▓▓▓     [🦊][💻][💬]          ███▓▓▓
-  ━━━━━━━━━━━━                      ━━━━━━━━━━ [📁][📝]              ━━━━━━━━━━
-```
+![Workspace Slices showing pill-shaped column tiles with app icons above an inactive workspace slice](workspace-slices/screenshots/inside-tiles.png)
+
+![Workspace Slices display modes](workspace-slices/screenshots/modes.png)
 
 Every workspace's on-screen portion lines up in one shared viewport band while strips slide around it as workspaces scroll. When app icons are enabled (`Current workspace` or `All workspaces`), matching rows expand taller to render app icons either **directly inside each column tile** or **beside the slice strip**.
 
