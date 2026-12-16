@@ -2,7 +2,7 @@
     "id": "workspaceSlices",
     "name": "Workspace Slices",
     "description": "Scrolling-layout workspace minimap with viewport-aligned stacked slices, app icons inside tiles or beside slices, and customizable colors and geometry",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "author": "msereda07",
     "icon": "view_day",
     "type": "widget",

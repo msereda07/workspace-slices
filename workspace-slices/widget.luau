@@ -39,11 +39,6 @@ local function readConfig()
     iconPlacement = "beside"
   end
 
-  local cornerStyle = noctalia.getConfig("corner_style")
-  if cornerStyle ~= "rounded" and cornerStyle ~= "square" then
-    cornerStyle = "pill"
-  end
-
   local useTheme = noctalia.getConfig("use_theme_colors")
   if useTheme == nil then
     useTheme = true
@@ -58,6 +53,9 @@ local function readConfig()
   if dimUnfocused == nil then
     dimUnfocused = true
   end
+
+  local cornerRadiusRaw = noctalia.getConfig("corner_radius")
+  local cornerRadius = if cornerRadiusRaw ~= nil then clamp(tonumber(cornerRadiusRaw) or 4, 0, 20) else 4
 
   return {
     appIcons = appIcons,
@@ -79,7 +77,7 @@ local function readConfig()
     sliceThickness = clamp(tonumber(noctalia.getConfig("slice_thickness")) or 3, 2, 8),
     rowGap = clamp(tonumber(noctalia.getConfig("row_gap")) or 2, 1, 6),
     columnGap = clamp(tonumber(noctalia.getConfig("column_gap")) or 1, 0, 4),
-    cornerStyle = cornerStyle,
+    cornerRadius = cornerRadius,
     showEmpty = noctalia.getConfig("show_empty_workspaces") == true,
     windowGap = clamp(tonumber(noctalia.getConfig("window_gap")) or 10, 0, 32),
   }
@@ -141,14 +139,12 @@ local function resolvePalette(cfg)
   }
 end
 
-local function sliceRadius(cornerStyle, h)
-  if cornerStyle == "square" then
-    return 0
+local function sliceRadius(radius, h, w)
+  local cap = h / 2
+  if w ~= nil and w > 0 and (w / 2) < cap then
+    cap = w / 2
   end
-  if cornerStyle == "rounded" then
-    return if h > 8 then math.min(4, h / 3) else math.min(2, h / 2)
-  end
-  return if h > 8 then math.min(6, h * 0.32) else h / 2
+  return clamp(radius, 0, math.max(0, cap))
 end
 
 local function resolveIconPath(appId, sizePx)
@@ -665,7 +661,7 @@ end
 
 -- Thin slice minimap track (used when icons are off or placed beside slices).
 local function buildSliceTrack(row, stripWidth, barHeight, reachLeft, scale, bandStart, bandEnd, cfg, pal)
-  local rad = sliceRadius(cfg.cornerStyle, barHeight)
+  local rad = sliceRadius(cfg.cornerRadius, barHeight)
   local children = {}
 
   if not row.active or row.empty then
@@ -769,7 +765,6 @@ end
 
 -- Expanded tile track with app icons rendered directly inside each column tile.
 local function buildTileTrack(row, stripWidth, tileH, effIconSize, reachLeft, scale, bandStart, bandEnd, cfg, pal)
-  local rad = sliceRadius(cfg.cornerStyle, tileH)
   local tileGap = if cfg.columnGap > 0 then math.max(2, cfg.columnGap) else 0
   local children = {}
   local cursor = 0
@@ -921,7 +916,7 @@ local function buildTileTrack(row, stripWidth, tileH, effIconSize, reachLeft, sc
         fill = tileFill,
         border = tileBorder,
         borderWidth = 1,
-        radius = rad,
+        radius = sliceRadius(cfg.cornerRadius, tileH, segW),
         gap = 1,
         align = "center",
         justify = "center",

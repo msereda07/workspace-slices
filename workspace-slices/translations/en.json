@@ -61,11 +61,8 @@
   "settings.column_gap.label": "Column gap",
   "settings.column_gap.description": "Horizontal spacing between column segments on the active workspace",
 
-  "settings.corner_style.label": "Corner style",
-  "settings.corner_style.description": "Rounding style applied to slice bars",
-  "settings.corner_style.options.pill": "Pill",
-  "settings.corner_style.options.rounded": "Rounded",
-  "settings.corner_style.options.square": "Square",
+  "settings.corner_radius.label": "Corner radius",
+  "settings.corner_radius.description": "Corner radius in pixels for slice bars and column tiles (0 for square, higher for pill-shaped)",
 
   "settings.show_empty_workspaces.label": "Show empty workspaces",
   "settings.show_empty_workspaces.description": "Keep workspaces with no windows visible as a faint viewport-width slice",

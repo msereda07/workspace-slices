@@ -62,16 +62,21 @@ PluginComponent {
     readonly property real sliceThicknessPref: Math.max(2, Math.min(8, Number(pluginData.sliceThickness ?? 3)))
     readonly property real rowGapPref: Math.max(1, Math.min(6, Number(pluginData.rowGap ?? 2)))
     readonly property real columnGap: Math.max(0, Math.min(4, Number(pluginData.columnGap ?? 1)))
-    readonly property string cornerStyle: pluginData.cornerStyle || "pill"
+    readonly property real cornerRadius: {
+        if (pluginData.cornerRadius !== undefined && pluginData.cornerRadius !== null)
+            return Math.max(0, Math.min(20, Number(pluginData.cornerRadius)));
+        if (pluginData.cornerStyle === "square")
+            return 0;
+        if (pluginData.cornerStyle === "pill")
+            return 20;
+        return 4;
+    }
     readonly property bool showEmptyWorkspaces: Boolean(pluginData.showEmptyWorkspaces ?? false)
     readonly property real gaps: Math.max(0, Math.min(32, Number(pluginData.windowGap ?? 10)))
 
-    function sliceRadius(h) {
-        if (cornerStyle === "square")
-            return 0;
-        if (cornerStyle === "rounded")
-            return h > 8 ? Math.min(4, h / 3) : Math.min(2, h / 2);
-        return h > 8 ? Math.min(6, h * 0.32) : h / 2;
+    function sliceRadius(h, w) {
+        const cap = (w !== undefined && w > 0) ? Math.min(h / 2, w / 2) : (h / 2);
+        return Math.min(cornerRadius, Math.max(0, cap));
     }
 
     // Re-evaluate icon resolution whenever desktop entries change.
@@ -508,7 +513,7 @@ PluginComponent {
                                 x: row.offset
                                 width: Math.max(2, row.info.width * root.scale)
                                 height: sliceTrack.height
-                                radius: root.sliceRadius(height)
+                                radius: root.sliceRadius(height, width)
                                 color: row.info.urgent
                                     ? root.urgentBaseColor
                                     : (row.info.empty ? root.emptyRowColor : root.inactiveRowColor)
@@ -576,7 +581,7 @@ PluginComponent {
                                         // Full column base (off-screen dim in slice mode, tonal card in tile mode).
                                         Rectangle {
                                             anchors.fill: parent
-                                            radius: root.sliceRadius(height)
+                                            radius: root.sliceRadius(height, width)
                                             color: {
                                                 if (!row.showsIconsInside)
                                                     return column.urgent ? Theme.withAlpha(root.urgentBaseColor, 0.5) : root.offscreenColumnColor;
@@ -614,7 +619,7 @@ PluginComponent {
                                             x: segment.onStart - segment.x
                                             width: Math.max(0, segment.onEnd - segment.onStart)
                                             height: parent.height
-                                            radius: root.sliceRadius(height)
+                                            radius: root.sliceRadius(height, width)
                                             color: column.urgent
                                                 ? root.urgentBaseColor
                                                 : (root.highlightFocusedColumn && column.focused
@@ -889,7 +894,7 @@ PluginComponent {
                                 x: vrow.offset
                                 width: Math.max(2, vrow.info.width * vmap.vScale)
                                 height: parent.height
-                                radius: root.sliceRadius(height)
+                                radius: root.sliceRadius(height, width)
                                 color: vrow.info.urgent ? root.urgentBaseColor : (vrow.info.empty ? root.emptyRowColor : root.inactiveRowColor)
                                 visible: !vrow.segmentedTrack
                             }
@@ -922,7 +927,7 @@ PluginComponent {
 
                                         Rectangle {
                                             anchors.fill: parent
-                                            radius: root.sliceRadius(height)
+                                            radius: root.sliceRadius(height, width)
                                             color: {
                                                 if (!vrow.showsIconsInside)
                                                     return root.offscreenColumnColor;
@@ -959,7 +964,7 @@ PluginComponent {
                                             x: vseg.onStart - vseg.x
                                             width: Math.max(0, vseg.onEnd - vseg.onStart)
                                             height: parent.height
-                                            radius: root.sliceRadius(height)
+                                            radius: root.sliceRadius(height, width)
                                             color: root.highlightFocusedColumn && column.focused ? root.focusedColumnColor : root.activeColumnColor
                                         }
 

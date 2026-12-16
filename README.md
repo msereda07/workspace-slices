@@ -29,7 +29,7 @@ Both the **Noctalia v5** and **DMS** plugins share the same configurable style o
   - Adjustable off-screen and inactive opacity
 - **Layout & Style**
   - Strip width (`36`–`240` px), slice thickness, row gap, and column gap
-  - Corner style: `Pill` / `Rounded` / `Square`
+  - Corner radius (`0`–`20` px, auto-clamped to slice/tile height)
   - Show/hide empty workspaces
   - Compositor window gap (for niri scroll estimation)
 

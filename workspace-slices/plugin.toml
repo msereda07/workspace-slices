@@ -1,6 +1,6 @@
 id = "msereda07/workspace-slices"
 name = "Workspace Slices"
-version = "1.1.0"
+version = "1.2.0"
 plugin_api = 54
 author = "msereda07"
 license = "MIT"
@@ -193,16 +193,14 @@ entry = "widget.luau"
   step = 1
 
   [[widget.setting]]
-  key = "corner_style"
-  type = "select"
-  label_key = "settings.corner_style.label"
-  description_key = "settings.corner_style.description"
-  default = "pill"
-  options = [
-    { value = "pill", label_key = "settings.corner_style.options.pill" },
-    { value = "rounded", label_key = "settings.corner_style.options.rounded" },
-    { value = "square", label_key = "settings.corner_style.options.square" },
-  ]
+  key = "corner_radius"
+  type = "int"
+  label_key = "settings.corner_radius.label"
+  description_key = "settings.corner_radius.description"
+  default = 4
+  min = 0
+  max = 20
+  step = 1
 
   [[widget.setting]]
   key = "show_empty_workspaces"

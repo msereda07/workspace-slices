@@ -201,16 +201,14 @@ PluginSettings {
             unit: "px"
         }
 
-        SelectionSetting {
-            settingKey: "cornerStyle"
-            label: "Corner style"
-            description: "Rounding applied to slice bars"
-            options: [
-                { label: "Pill", value: "pill" },
-                { label: "Rounded", value: "rounded" },
-                { label: "Square", value: "square" }
-            ]
-            defaultValue: "pill"
+        SliderSetting {
+            settingKey: "cornerRadius"
+            label: "Corner radius"
+            description: "Corner radius for slice bars and column tiles (0 for square, higher for pill-shaped)"
+            defaultValue: 4
+            minimum: 0
+            maximum: 20
+            unit: "px"
         }
 
         ToggleSetting {
