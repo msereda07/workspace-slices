@@ -10,13 +10,14 @@ import qs.Modules.Plugins
 // one row per workspace on this bar's output, stacked in niri's order.
 // Every workspace's on-screen slice aligns in one shared viewport band while
 // strips slide around it as workspaces scroll. When app icons are enabled
-// ("active" or "all"), matching rows expand taller to show app icons right
-// alongside their slice strip.
+// ("active" or "all"), matching rows expand taller to show app icons either
+// directly inside each column tile or right alongside the slice strip.
 PluginComponent {
     id: root
 
     // ── Settings ─────────────────────────────────────────────────────────────
     readonly property string appIcons: pluginData.appIcons || "active"
+    readonly property string iconPlacement: pluginData.iconPlacement || "beside"
     readonly property int iconSizePref: Math.max(8, Math.min(24, Number(pluginData.iconSize ?? 14)))
     readonly property int maxIcons: Math.max(1, Math.min(12, Number(pluginData.maxIcons ?? 6)))
     readonly property bool groupIcons: Boolean(pluginData.groupIcons ?? false)
@@ -43,7 +44,21 @@ PluginComponent {
     readonly property color inactiveRowColor: Theme.withAlpha(inactiveBaseColor, inactiveAlpha)
     readonly property color emptyRowColor: Theme.withAlpha(inactiveBaseColor, inactiveAlpha * 0.35)
 
-    readonly property real maxLength: Math.max(36, Math.min(160, Number(pluginData.stripWidth ?? 64)))
+    // Tile mode (icons inside tiles): tonal fills + crisp borders so icons remain legible.
+    readonly property color tileFocusedFill: Theme.withAlpha(focusedBaseColor, 0.34)
+    readonly property color tileFocusedBorder: focusedBaseColor
+    readonly property color tileActiveFill: Theme.withAlpha(activeBaseColor, 0.20)
+    readonly property color tileActiveBorder: Theme.withAlpha(activeBaseColor, 0.58)
+    readonly property color tileOffFill: Theme.withAlpha(offscreenBaseColor, Math.max(0.06, Math.min(0.70, offscreenAlpha * 0.85)))
+    readonly property color tileOffBorder: Theme.withAlpha(offscreenBaseColor, Math.max(0.14, Math.min(0.85, offscreenAlpha + 0.14)))
+    readonly property color tileInactiveFill: Theme.withAlpha(inactiveBaseColor, Math.max(0.08, Math.min(0.60, inactiveAlpha * 0.28)))
+    readonly property color tileInactiveBorder: Theme.withAlpha(inactiveBaseColor, Math.max(0.18, Math.min(0.85, inactiveAlpha * 0.58)))
+    readonly property color tileInactiveOffFill: Theme.withAlpha(inactiveBaseColor, Math.max(0.05, Math.min(0.40, inactiveAlpha * 0.14)))
+    readonly property color tileInactiveOffBorder: Theme.withAlpha(inactiveBaseColor, Math.max(0.10, Math.min(0.55, inactiveAlpha * 0.28)))
+    readonly property color tileUrgentFill: Theme.withAlpha(urgentBaseColor, 0.34)
+    readonly property color tileUrgentBorder: urgentBaseColor
+
+    readonly property real maxLength: Math.max(36, Math.min(240, Number(pluginData.stripWidth ?? 64)))
     readonly property real sliceThicknessPref: Math.max(2, Math.min(8, Number(pluginData.sliceThickness ?? 3)))
     readonly property real rowGapPref: Math.max(1, Math.min(6, Number(pluginData.rowGap ?? 2)))
     readonly property real columnGap: Math.max(0, Math.min(4, Number(pluginData.columnGap ?? 1)))
@@ -55,8 +70,8 @@ PluginComponent {
         if (cornerStyle === "square")
             return 0;
         if (cornerStyle === "rounded")
-            return Math.min(2, h / 2);
-        return h / 2;
+            return h > 8 ? Math.min(4, h / 3) : Math.min(2, h / 2);
+        return h > 8 ? Math.min(6, h * 0.32) : h / 2;
     }
 
     // Re-evaluate icon resolution whenever desktop entries change.
@@ -145,14 +160,19 @@ PluginComponent {
             if (cells.length === 0)
                 continue;
             const width = Math.max(...cells.map(w => (w.layout && w.layout.tile_size ? w.layout.tile_size[0] : viewWidth * 0.5)));
-            const isFocusedCol = cells.some(w => w.id === ws.active_window_id || w.is_focused);
+            const focusedWin = cells.find(w => w.id === ws.active_window_id || w.is_focused);
+            const isFocusedCol = Boolean(focusedWin);
             const isUrgentCol = cells.some(w => w.is_urgent);
+            const colIcons = collectIcons(cells, ws.active_window_id);
+            const primaryWindowId = focusedWin ? focusedWin.id : (cells.length > 0 ? cells[0].id : null);
             result.push({
                 x: x,
                 width: width,
                 cells: cells,
                 focused: isFocusedCol,
-                urgent: isUrgentCol
+                urgent: isUrgentCol,
+                icons: colIcons,
+                primaryWindowId: primaryWindowId
             });
             for (const c of cells)
                 orderedWindows.push(c);
@@ -164,12 +184,15 @@ PluginComponent {
 
         // Workspaces with only floating windows still get a single slice so they remain visible.
         if (result.length === 0 && floating.length > 0) {
+            const focusedFloat = floating.find(w => w.id === ws.active_window_id || w.is_focused);
             result.push({
                 x: 0,
                 width: viewWidth,
                 cells: floating,
-                focused: floating.some(w => w.id === ws.active_window_id || w.is_focused),
-                urgent: floating.some(w => w.is_urgent)
+                focused: Boolean(focusedFloat),
+                urgent: floating.some(w => w.is_urgent),
+                icons: collectIcons(floating, ws.active_window_id),
+                primaryWindowId: focusedFloat ? focusedFloat.id : floating[0].id
             });
             x = viewWidth + gapSize;
         }
@@ -219,6 +242,14 @@ PluginComponent {
         return false;
     }
 
+    function rowShowsIconsInside(rowInfo) {
+        return iconPlacement === "inside" && rowShowsIcons(rowInfo);
+    }
+
+    function rowShowsIconsBeside(rowInfo) {
+        return iconPlacement !== "inside" && rowShowsIcons(rowInfo);
+    }
+
     // Where each strip's on-screen part starts: niri keeps a gap at the screen
     // edge, so it's one gap before the scroll position.
     function viewStart(row) {
@@ -252,6 +283,7 @@ PluginComponent {
         Item {
             id: map
 
+            readonly property bool iconsInsideMode: root.iconPlacement === "inside"
             readonly property real maxAvailHeight: Math.max(14, root.widgetThickness - 4)
             readonly property real rowGap: root.rowGapPref
             readonly property int rowCount: root.rows.length
@@ -265,7 +297,7 @@ PluginComponent {
             }
             readonly property int plainRowCount: Math.max(0, rowCount - iconRowCount)
 
-            // Fit plain slices and expanded icon rows cleanly inside the bar thickness.
+            // Fit plain slices and expanded icon/tile rows cleanly inside the bar thickness.
             readonly property real plainThickness: {
                 if (rowCount === 0)
                     return root.sliceThicknessPref;
@@ -276,12 +308,27 @@ PluginComponent {
                 return Math.max(2, Math.min(root.sliceThicknessPref, 4));
             }
 
-            readonly property real effectiveIconSize: {
+            readonly property real perIconRowAvail: {
                 if (iconRowCount === 0)
                     return 0;
                 const reserved = rowGap * Math.max(0, rowCount - 1) + plainRowCount * plainThickness;
-                const perIconRow = Math.floor((maxAvailHeight - reserved) / iconRowCount);
-                return Math.max(8, Math.min(root.iconSizePref, perIconRow));
+                return Math.floor((maxAvailHeight - reserved) / iconRowCount);
+            }
+
+            readonly property real effectiveIconSize: {
+                if (iconRowCount === 0)
+                    return 0;
+                if (iconsInsideMode) {
+                    const maxForTile = Math.max(6, perIconRowAvail - 4);
+                    return Math.max(6, Math.min(root.iconSizePref, maxForTile));
+                }
+                return Math.max(8, Math.min(root.iconSizePref, perIconRowAvail));
+            }
+
+            readonly property real tileHeight: {
+                if (!iconsInsideMode || iconRowCount === 0)
+                    return plainThickness;
+                return Math.max(plainThickness, Math.min(perIconRowAvail, effectiveIconSize + 4));
             }
 
             readonly property real sliceHeight: plainThickness
@@ -289,12 +336,12 @@ PluginComponent {
             readonly property real iconSectionGap: 6
 
             readonly property real maxIconsWidth: {
-                if (iconRowCount === 0)
+                if (iconsInsideMode || iconRowCount === 0)
                     return 0;
                 let widest = 0;
                 for (let i = 0; i < root.rows.length; i++) {
                     const r = root.rows[i];
-                    if (!root.rowShowsIcons(r))
+                    if (!root.rowShowsIconsBeside(r))
                         continue;
                     const shown = Math.min(r.icons.length, root.maxIcons);
                     const overflow = r.icons.length > root.maxIcons ? 14 : 0;
@@ -310,8 +357,13 @@ PluginComponent {
                     return plainThickness;
                 let h = rowGap * Math.max(0, rowCount - 1);
                 for (let i = 0; i < root.rows.length; i++) {
-                    const hasIcons = root.rowShowsIcons(root.rows[i]);
-                    h += hasIcons ? Math.max(sliceHeight, effectiveIconSize) : sliceHeight;
+                    const r = root.rows[i];
+                    if (root.rowShowsIconsInside(r))
+                        h += tileHeight;
+                    else if (root.rowShowsIconsBeside(r))
+                        h += Math.max(sliceHeight, effectiveIconSize);
+                    else
+                        h += sliceHeight;
                 }
                 return h;
             }
@@ -401,12 +453,16 @@ PluginComponent {
                             width: 0,
                             scroll: 0
                         }
-                        readonly property bool showsIcons: root.rowShowsIcons(info)
+                        readonly property bool showsIconsInside: root.rowShowsIconsInside(info)
+                        readonly property bool showsIconsBeside: root.rowShowsIconsBeside(info)
+                        readonly property bool segmentedTrack: !info.empty && (info.active || showsIconsInside)
                         readonly property real offset: (root.reachLeft - root.viewStart(info)) * root.scale
                         readonly property real barHeight: map.sliceHeight
 
                         width: rowsColumn.width
-                        height: showsIcons ? Math.max(barHeight, map.effectiveIconSize) : barHeight
+                        height: showsIconsInside
+                            ? map.tileHeight
+                            : (showsIconsBeside ? Math.max(barHeight, map.effectiveIconSize) : barHeight)
 
                         Behavior on height {
                             enabled: !SettingsData.reduceMotion
@@ -421,15 +477,33 @@ PluginComponent {
                             Smooth {}
                         }
 
-                        // Slice minimap track (fixed width so every row aligns to the viewport band).
+                        // Slice / tile minimap track (fixed width so every row aligns to the viewport band).
                         Item {
                             id: sliceTrack
                             x: 0
                             anchors.verticalCenter: parent.verticalCenter
                             width: root.maxLength
-                            height: row.barHeight
+                            height: row.showsIconsInside ? map.tileHeight : row.barHeight
 
-                            // Inactive or empty workspace: single continuous slice.
+                            Behavior on height {
+                                enabled: !SettingsData.reduceMotion
+                                Smooth {}
+                            }
+
+                            // Generous click target over the slice track background (switches workspace).
+                            MouseArea {
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                height: Math.max(row.height, map.rowGap + row.barHeight + 4)
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (row.info.id !== -1)
+                                        NiriService.switchToWorkspace(row.info.id);
+                                }
+                            }
+
+                            // Inactive or empty workspace (when not rendered as icon tiles): single continuous slice.
                             Rectangle {
                                 x: row.offset
                                 width: Math.max(2, row.info.width * root.scale)
@@ -438,7 +512,7 @@ PluginComponent {
                                 color: row.info.urgent
                                     ? root.urgentBaseColor
                                     : (row.info.empty ? root.emptyRowColor : root.inactiveRowColor)
-                                opacity: (row.info.active && !row.info.empty) ? 0 : 1
+                                opacity: row.segmentedTrack ? 0 : 1
 
                                 Behavior on x {
                                     enabled: !SettingsData.reduceMotion
@@ -454,10 +528,10 @@ PluginComponent {
                                 }
                             }
 
-                            // Active non-empty workspace: segmented columns (off-screen dim, on-screen bright, focused accent).
+                            // Active workspace or icon-tile workspace: segmented columns.
                             Item {
                                 anchors.fill: parent
-                                opacity: (row.info.active && !row.info.empty) ? 1 : 0
+                                opacity: row.segmentedTrack ? 1 : 0
 
                                 Behavior on opacity {
                                     enabled: !SettingsData.reduceMotion
@@ -475,11 +549,19 @@ PluginComponent {
                                             x: 0,
                                             width: 0,
                                             focused: false,
-                                            urgent: false
+                                            urgent: false,
+                                            icons: [],
+                                            primaryWindowId: null
                                         }
+                                        readonly property real tileGap: (row.showsIconsInside && root.columnGap > 0)
+                                            ? Math.max(2, root.columnGap)
+                                            : root.columnGap
+                                        readonly property real onStart: Math.max(segment.x, map.bandX)
+                                        readonly property real onEnd: Math.min(segment.x + segment.width, map.bandX + map.bandWidth)
+                                        readonly property bool isOnScreen: (onEnd - onStart) >= 1.5
 
                                         x: row.offset + column.x * root.scale
-                                        width: Math.max(1, column.width * root.scale - root.columnGap)
+                                        width: Math.max(row.showsIconsInside ? 2 : 1, column.width * root.scale - tileGap)
                                         height: sliceTrack.height
 
                                         Behavior on x {
@@ -491,21 +573,46 @@ PluginComponent {
                                             Smooth {}
                                         }
 
-                                        // Full column base (off-screen dim)
+                                        // Full column base (off-screen dim in slice mode, tonal card in tile mode).
                                         Rectangle {
                                             anchors.fill: parent
                                             radius: root.sliceRadius(height)
-                                            color: column.urgent ? Theme.withAlpha(root.urgentBaseColor, 0.5) : root.offscreenColumnColor
+                                            color: {
+                                                if (!row.showsIconsInside)
+                                                    return column.urgent ? Theme.withAlpha(root.urgentBaseColor, 0.5) : root.offscreenColumnColor;
+                                                if (column.urgent)
+                                                    return root.tileUrgentFill;
+                                                if (row.info.active) {
+                                                    if (!segment.isOnScreen)
+                                                        return root.tileOffFill;
+                                                    return (root.highlightFocusedColumn && column.focused)
+                                                        ? root.tileFocusedFill
+                                                        : root.tileActiveFill;
+                                                }
+                                                return segment.isOnScreen ? root.tileInactiveFill : root.tileInactiveOffFill;
+                                            }
+                                            border.width: row.showsIconsInside ? 1 : 0
+                                            border.color: {
+                                                if (!row.showsIconsInside)
+                                                    return "transparent";
+                                                if (column.urgent)
+                                                    return root.tileUrgentBorder;
+                                                if (row.info.active) {
+                                                    if (!segment.isOnScreen)
+                                                        return root.tileOffBorder;
+                                                    return (root.highlightFocusedColumn && column.focused)
+                                                        ? root.tileFocusedBorder
+                                                        : root.tileActiveBorder;
+                                                }
+                                                return segment.isOnScreen ? root.tileInactiveBorder : root.tileInactiveOffBorder;
+                                            }
                                         }
 
-                                        // Viewport-clipped on-screen part
+                                        // Viewport-clipped on-screen highlight (thin slice mode).
                                         Rectangle {
-                                            readonly property real start: Math.max(segment.x, map.bandX)
-                                            readonly property real end: Math.min(segment.x + segment.width, map.bandX + map.bandWidth)
-
-                                            visible: end - start >= 1.5
-                                            x: start - segment.x
-                                            width: Math.max(0, end - start)
+                                            visible: !row.showsIconsInside && segment.isOnScreen
+                                            x: segment.onStart - segment.x
+                                            width: Math.max(0, segment.onEnd - segment.onStart)
                                             height: parent.height
                                             radius: root.sliceRadius(height)
                                             color: column.urgent
@@ -514,32 +621,113 @@ PluginComponent {
                                                     ? root.focusedColumnColor
                                                     : root.activeColumnColor)
                                         }
-                                    }
-                                }
-                            }
 
-                            // Generous click target over the slice track.
-                            MouseArea {
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                height: Math.max(row.height, map.rowGap + row.barHeight + 4)
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (row.info.id !== -1)
-                                        NiriService.switchToWorkspace(row.info.id);
+                                        // Click tile background to focus its primary window (or switch workspace).
+                                        MouseArea {
+                                            id: tileMouse
+                                            anchors.fill: parent
+                                            enabled: row.showsIconsInside
+                                            hoverEnabled: row.showsIconsInside
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (column.primaryWindowId !== undefined && column.primaryWindowId !== null)
+                                                    NiriService.focusWindow(column.primaryWindowId);
+                                                else if (row.info.id !== -1)
+                                                    NiriService.switchToWorkspace(row.info.id);
+                                            }
+                                        }
+
+                                        // App icons fitted strictly inside the column tile.
+                                        Row {
+                                            id: tileIconsRow
+                                            readonly property real innerW: Math.max(0, segment.width - 4)
+                                            readonly property real innerH: Math.max(0, segment.height - 4)
+                                            readonly property real iconPx: Math.floor(Math.min(map.effectiveIconSize, innerH, innerW))
+                                            readonly property int iconGap: 2
+                                            readonly property int fitCount: (row.showsIconsInside && iconPx >= 6 && column.icons && column.icons.length > 0)
+                                                ? Math.min(column.icons.length, root.maxIcons, Math.max(1, Math.floor((innerW + iconGap) / (iconPx + iconGap))))
+                                                : 0
+
+                                            anchors.centerIn: parent
+                                            spacing: iconGap
+                                            visible: fitCount > 0
+                                            clip: true
+
+                                            Repeater {
+                                                model: tileIconsRow.fitCount > 0 ? column.icons.slice(0, tileIconsRow.fitCount) : []
+
+                                                Item {
+                                                    id: tileIconItem
+                                                    required property var modelData
+                                                    readonly property bool isFocusedTileIcon: Boolean(modelData.focused && row.info.active)
+
+                                                    width: tileIconsRow.iconPx
+                                                    height: tileIconsRow.iconPx
+
+                                                    IconImage {
+                                                        id: tileAppImg
+                                                        anchors.fill: parent
+                                                        source: modelData.icon || ""
+                                                        opacity: isFocusedTileIcon || !root.dimUnfocusedIcons
+                                                            ? 1.0
+                                                            : (tileIconMouse.containsMouse || tileMouse.containsMouse
+                                                                ? 0.95
+                                                                : (row.info.active
+                                                                    ? (segment.isOnScreen ? 0.80 : 0.55)
+                                                                    : (segment.isOnScreen ? 0.72 : 0.45)))
+                                                        visible: status === Image.Ready
+
+                                                        Behavior on opacity {
+                                                            enabled: !SettingsData.reduceMotion
+                                                            NumberAnimation { duration: 120 }
+                                                        }
+                                                    }
+
+                                                    // Fallback badge when no desktop icon is available.
+                                                    Rectangle {
+                                                        anchors.fill: parent
+                                                        radius: width / 2
+                                                        color: isFocusedTileIcon ? root.focusedColumnColor : root.inactiveRowColor
+                                                        opacity: isFocusedTileIcon || !root.dimUnfocusedIcons ? 0.9 : 0.6
+                                                        visible: tileAppImg.status !== Image.Ready
+
+                                                        StyledText {
+                                                            anchors.centerIn: parent
+                                                            text: (modelData.name || "?").slice(0, 1).toUpperCase()
+                                                            font.pixelSize: Math.max(6, Math.round(parent.height * 0.62))
+                                                            font.weight: Font.Bold
+                                                            color: Theme.surface
+                                                        }
+                                                    }
+
+                                                    MouseArea {
+                                                        id: tileIconMouse
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: {
+                                                            if (modelData.windowId !== undefined && modelData.windowId !== null)
+                                                                NiriService.focusWindow(modelData.windowId);
+                                                            else if (row.info.id !== -1)
+                                                                NiriService.switchToWorkspace(row.info.id);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
 
-                        // Expanded row app icons right alongside the workspace slice.
+                        // Expanded row app icons right alongside the workspace slice ("beside" mode).
                         Row {
                             id: iconRow
                             x: root.maxLength + map.iconSectionGap
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: map.iconSpacing
-                            visible: row.showsIcons && map.effectiveIconSize > 0
-                            opacity: row.showsIcons ? 1 : 0
+                            visible: row.showsIconsBeside && map.effectiveIconSize > 0
+                            opacity: row.showsIconsBeside ? 1 : 0
 
                             Behavior on opacity {
                                 enabled: !SettingsData.reduceMotion
@@ -547,7 +735,7 @@ PluginComponent {
                             }
 
                             Repeater {
-                                model: row.showsIcons ? row.info.icons.slice(0, root.maxIcons) : []
+                                model: row.showsIconsBeside ? row.info.icons.slice(0, root.maxIcons) : []
 
                                 Item {
                                     id: appIconItem
@@ -618,7 +806,7 @@ PluginComponent {
 
                             // Overflow "+N" indicator when a workspace exceeds maxIcons.
                             StyledText {
-                                visible: row.showsIcons && row.info.icons.length > root.maxIcons
+                                visible: row.showsIconsBeside && row.info.icons.length > root.maxIcons
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "+" + (row.info.icons.length - root.maxIcons)
                                 font.pixelSize: Math.max(8, Math.round(map.effectiveIconSize * 0.72))
@@ -642,6 +830,7 @@ PluginComponent {
             readonly property real vBandX: root.reachLeft * vScale
             readonly property real vBandWidth: root.viewWidth * vScale
             readonly property real vIconSize: Math.max(10, Math.min(root.iconSizePref, vStripWidth - 2))
+            readonly property real vTileHeight: Math.max(root.sliceThicknessPref, Math.min(vIconSize + 4, vStripWidth))
 
             implicitWidth: vStripWidth
             implicitHeight: vColumn.implicitHeight + 4
@@ -673,7 +862,9 @@ PluginComponent {
                             width: 0,
                             scroll: 0
                         }
-                        readonly property bool showsIcons: root.rowShowsIcons(info)
+                        readonly property bool showsIconsInside: root.rowShowsIconsInside(info)
+                        readonly property bool showsIconsBeside: root.rowShowsIconsBeside(info)
+                        readonly property bool segmentedTrack: !info.empty && (info.active || showsIconsInside)
                         readonly property real offset: (root.reachLeft - root.viewStart(info)) * vmap.vScale
 
                         width: vColumn.width
@@ -681,50 +872,7 @@ PluginComponent {
 
                         Item {
                             width: vrow.width
-                            height: root.sliceThicknessPref
-
-                            Rectangle {
-                                x: vrow.offset
-                                width: Math.max(2, vrow.info.width * vmap.vScale)
-                                height: parent.height
-                                radius: root.sliceRadius(height)
-                                color: vrow.info.urgent ? root.urgentBaseColor : (vrow.info.empty ? root.emptyRowColor : root.inactiveRowColor)
-                                visible: !vrow.info.active || vrow.info.empty
-                            }
-
-                            Item {
-                                anchors.fill: parent
-                                visible: vrow.info.active && !vrow.info.empty
-
-                                Repeater {
-                                    model: vrow.info.columns.length
-
-                                    Item {
-                                        id: vseg
-                                        required property int index
-                                        readonly property var column: vrow.info.columns[index] ?? { x: 0, width: 0, focused: false, urgent: false }
-                                        x: vrow.offset + column.x * vmap.vScale
-                                        width: Math.max(1, column.width * vmap.vScale - root.columnGap)
-                                        height: parent.height
-
-                                        Rectangle {
-                                            anchors.fill: parent
-                                            radius: root.sliceRadius(height)
-                                            color: root.offscreenColumnColor
-                                        }
-                                        Rectangle {
-                                            readonly property real start: Math.max(vseg.x, vmap.vBandX)
-                                            readonly property real end: Math.min(vseg.x + vseg.width, vmap.vBandX + vmap.vBandWidth)
-                                            visible: end - start >= 1.0
-                                            x: start - vseg.x
-                                            width: Math.max(0, end - start)
-                                            height: parent.height
-                                            radius: root.sliceRadius(height)
-                                            color: root.highlightFocusedColumn && column.focused ? root.focusedColumnColor : root.activeColumnColor
-                                        }
-                                    }
-                                }
-                            }
+                            height: vrow.showsIconsInside ? vmap.vTileHeight : root.sliceThicknessPref
 
                             MouseArea {
                                 anchors.fill: parent
@@ -736,15 +884,119 @@ PluginComponent {
                                         NiriService.switchToWorkspace(vrow.info.id);
                                 }
                             }
+
+                            Rectangle {
+                                x: vrow.offset
+                                width: Math.max(2, vrow.info.width * vmap.vScale)
+                                height: parent.height
+                                radius: root.sliceRadius(height)
+                                color: vrow.info.urgent ? root.urgentBaseColor : (vrow.info.empty ? root.emptyRowColor : root.inactiveRowColor)
+                                visible: !vrow.segmentedTrack
+                            }
+
+                            Item {
+                                anchors.fill: parent
+                                visible: vrow.segmentedTrack
+
+                                Repeater {
+                                    model: vrow.info.columns.length
+
+                                    Item {
+                                        id: vseg
+                                        required property int index
+                                        readonly property var column: vrow.info.columns[index] ?? {
+                                            x: 0,
+                                            width: 0,
+                                            focused: false,
+                                            urgent: false,
+                                            icons: [],
+                                            primaryWindowId: null
+                                        }
+                                        readonly property real onStart: Math.max(vseg.x, vmap.vBandX)
+                                        readonly property real onEnd: Math.min(vseg.x + vseg.width, vmap.vBandX + vmap.vBandWidth)
+                                        readonly property bool isOnScreen: (onEnd - onStart) >= 1.0
+
+                                        x: vrow.offset + column.x * vmap.vScale
+                                        width: Math.max(vrow.showsIconsInside ? 2 : 1, column.width * vmap.vScale - root.columnGap)
+                                        height: parent.height
+
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: root.sliceRadius(height)
+                                            color: {
+                                                if (!vrow.showsIconsInside)
+                                                    return root.offscreenColumnColor;
+                                                if (column.urgent)
+                                                    return root.tileUrgentFill;
+                                                if (vrow.info.active) {
+                                                    if (!vseg.isOnScreen)
+                                                        return root.tileOffFill;
+                                                    return root.highlightFocusedColumn && column.focused
+                                                        ? root.tileFocusedFill
+                                                        : root.tileActiveFill;
+                                                }
+                                                return vseg.isOnScreen ? root.tileInactiveFill : root.tileInactiveOffFill;
+                                            }
+                                            border.width: vrow.showsIconsInside ? 1 : 0
+                                            border.color: {
+                                                if (!vrow.showsIconsInside)
+                                                    return "transparent";
+                                                if (column.urgent)
+                                                    return root.tileUrgentBorder;
+                                                if (vrow.info.active) {
+                                                    if (!vseg.isOnScreen)
+                                                        return root.tileOffBorder;
+                                                    return root.highlightFocusedColumn && column.focused
+                                                        ? root.tileFocusedBorder
+                                                        : root.tileActiveBorder;
+                                                }
+                                                return vseg.isOnScreen ? root.tileInactiveBorder : root.tileInactiveOffBorder;
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            visible: !vrow.showsIconsInside && vseg.isOnScreen
+                                            x: vseg.onStart - vseg.x
+                                            width: Math.max(0, vseg.onEnd - vseg.onStart)
+                                            height: parent.height
+                                            radius: root.sliceRadius(height)
+                                            color: root.highlightFocusedColumn && column.focused ? root.focusedColumnColor : root.activeColumnColor
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: vrow.showsIconsInside
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (column.primaryWindowId !== undefined && column.primaryWindowId !== null)
+                                                    NiriService.focusWindow(column.primaryWindowId);
+                                                else if (vrow.info.id !== -1)
+                                                    NiriService.switchToWorkspace(vrow.info.id);
+                                            }
+                                        }
+
+                                        IconImage {
+                                            readonly property var firstIcon: (column.icons && column.icons.length > 0) ? column.icons[0] : null
+                                            readonly property real sz: Math.floor(Math.min(vmap.vIconSize, vseg.width - 2, vseg.height - 2))
+                                            visible: vrow.showsIconsInside && firstIcon !== null && sz >= 6 && status === Image.Ready
+                                            anchors.centerIn: parent
+                                            width: Math.max(0, sz)
+                                            height: Math.max(0, sz)
+                                            source: firstIcon ? (firstIcon.icon || "") : ""
+                                            opacity: (firstIcon && firstIcon.focused && vrow.info.active) || !root.dimUnfocusedIcons ? 1.0 : 0.65
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         Flow {
                             width: vrow.width
                             spacing: 2
-                            visible: vrow.showsIcons
+                            visible: vrow.showsIconsBeside
 
                             Repeater {
-                                model: vrow.showsIcons ? vrow.info.icons.slice(0, root.maxIcons) : []
+                                model: vrow.showsIconsBeside ? vrow.info.icons.slice(0, root.maxIcons) : []
 
                                 IconImage {
                                     required property var modelData

@@ -1,12 +1,12 @@
 id = "msereda07/workspace-slices"
 name = "Workspace Slices"
-version = "1.0.0"
+version = "1.1.0"
 plugin_api = 54
 author = "msereda07"
 license = "MIT"
 tags = ["workspaces", "bar", "umbriel", "niri", "scrolling"]
 icon = "layout-rows"
-description = "Scrolling-layout workspace minimap with viewport-aligned stacked slices, optional expanded app icons, and customizable colors and geometry."
+description = "Scrolling-layout workspace minimap with viewport-aligned stacked slices, app icons inside tiles or beside slices, and customizable colors and geometry."
 
 [[service]]
 id = "service"
@@ -26,6 +26,18 @@ entry = "widget.luau"
     { value = "active", label_key = "settings.app_icons.options.active" },
     { value = "all", label_key = "settings.app_icons.options.all" },
     { value = "none", label_key = "settings.app_icons.options.none" },
+  ]
+
+  [[widget.setting]]
+  key = "icon_placement"
+  type = "select"
+  label_key = "settings.icon_placement.label"
+  description_key = "settings.icon_placement.description"
+  default = "beside"
+  visible_when = { key = "app_icons", values = ["active", "all"] }
+  options = [
+    { value = "inside", label_key = "settings.icon_placement.options.inside" },
+    { value = "beside", label_key = "settings.icon_placement.options.beside" },
   ]
 
   [[widget.setting]]
@@ -147,7 +159,7 @@ entry = "widget.luau"
   description_key = "settings.strip_width.description"
   default = 64
   min = 36
-  max = 160
+  max = 240
   step = 2
 
   [[widget.setting]]

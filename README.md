@@ -3,23 +3,24 @@
 A scrolling-layout workspace minimap plugin for **Noctalia v5** (Umbriel & niri) and **DMS / Dux Shell** (niri).
 
 ```text
-App Icons: Active workspace          App Icons: All workspaces          App Icons: None
-  ━━━━━━━                              ━━━━━━━    [🎵]                    ━━━━━━━
-  ███▓▓▓  [🦊][💻][💬]                 ███▓▓▓     [🦊][💻][💬]            ███▓▓▓
-  ━━━━━━━━━━                           ━━━━━━━━━━ [📁][📝]                ━━━━━━━━━━
+Icons inside tiles (current)      Icons beside slices (all)        Slices only (none)
+  ━━━━━━━━━                         ━━━━━━━    [🎵]                  ━━━━━━━
+  [ 🦊 ][ 💻 ][ 💬 ]                ███▓▓▓     [🦊][💻][💬]          ███▓▓▓
+  ━━━━━━━━━━━━                      ━━━━━━━━━━ [📁][📝]              ━━━━━━━━━━
 ```
 
-Every workspace's on-screen portion lines up in one shared viewport band while strips slide around it as workspaces scroll. When app icons are enabled, matching rows expand taller to show app icons right alongside their slice strip.
+Every workspace's on-screen portion lines up in one shared viewport band while strips slide around it as workspaces scroll. When app icons are enabled (`Current workspace` or `All workspaces`), matching rows expand taller to render app icons either **directly inside each column tile** or **beside the slice strip**.
 
 ## Settings
 
 Both the **Noctalia v5** and **DMS** plugins share the same configurable style options:
 
 - **App Icons**
-  - Mode: `Active workspace` / `All workspaces` / `None (slices only)`
-  - Target icon size (`8`–`24` px, auto-clamps to bar height)
-  - Max icons per row (`1`–`12`, collapses extras into `+N`)
-  - Group duplicate apps per workspace
+  - Mode: `Current workspace` / `All workspaces` / `None (slices only)`
+  - Placement: `Inside tiles` / `Beside slices`
+  - Target icon size (`8`–`24` px, auto-clamps to bar height and tile bounds)
+  - Max icons per row/tile (`1`–`12`, collapses extras into `+N` in beside mode)
+  - Group duplicate apps per workspace/column
   - Dim unfocused window icons
 - **Colors**
   - Automatic theme palette tracking (Noctalia Material 3 / DMS `Theme`) or custom colors
@@ -27,7 +28,7 @@ Both the **Noctalia v5** and **DMS** plugins share the same configurable style o
   - Custom colors for Active, Focused, Off-screen, Inactive, and Urgent states
   - Adjustable off-screen and inactive opacity
 - **Layout & Style**
-  - Strip width, slice thickness, row gap, and column gap
+  - Strip width (`36`–`240` px), slice thickness, row gap, and column gap
   - Corner style: `Pill` / `Rounded` / `Square`
   - Show/hide empty workspaces
   - Compositor window gap (for niri scroll estimation)

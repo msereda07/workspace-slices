@@ -1,7 +1,8 @@
 --!nonstrict
 -- Workspace Slices bar widget for Noctalia v5 (Umbriel & niri).
 -- Renders viewport-aligned stacked workspace slices and expands rows when app
--- icons are enabled ("active" or "all") to show icons alongside each slice.
+-- icons are enabled ("active" or "all") — either inside each column tile or
+-- alongside the slice strip.
 
 local snapshot = {
   compositor = noctalia.compositor.name(),
@@ -33,6 +34,11 @@ local function readConfig()
     appIcons = "active"
   end
 
+  local iconPlacement = noctalia.getConfig("icon_placement")
+  if iconPlacement ~= "inside" then
+    iconPlacement = "beside"
+  end
+
   local cornerStyle = noctalia.getConfig("corner_style")
   if cornerStyle ~= "rounded" and cornerStyle ~= "square" then
     cornerStyle = "pill"
@@ -55,6 +61,7 @@ local function readConfig()
 
   return {
     appIcons = appIcons,
+    iconPlacement = iconPlacement,
     iconSize = clamp(tonumber(noctalia.getConfig("icon_size")) or 14, 8, 24),
     maxIcons = clamp(tonumber(noctalia.getConfig("max_icons")) or 6, 1, 12),
     groupIcons = noctalia.getConfig("group_icons") == true,
@@ -68,7 +75,7 @@ local function readConfig()
     urgentColor = tostring(noctalia.getConfig("urgent_color") or "#ffb4ab"),
     offscreenAlpha = clamp((tonumber(noctalia.getConfig("offscreen_opacity")) or 28) / 100.0, 0.05, 1.0),
     inactiveAlpha = clamp((tonumber(noctalia.getConfig("inactive_opacity")) or 65) / 100.0, 0.10, 1.0),
-    stripWidth = clamp(tonumber(noctalia.getConfig("strip_width")) or 64, 36, 160),
+    stripWidth = clamp(tonumber(noctalia.getConfig("strip_width")) or 64, 36, 240),
     sliceThickness = clamp(tonumber(noctalia.getConfig("slice_thickness")) or 3, 2, 8),
     rowGap = clamp(tonumber(noctalia.getConfig("row_gap")) or 2, 1, 6),
     columnGap = clamp(tonumber(noctalia.getConfig("column_gap")) or 1, 0, 4),
@@ -100,29 +107,37 @@ local function colorWithAlpha(token, alpha)
 end
 
 local function resolvePalette(cfg)
-  if cfg.useThemeColors then
-    local activeCol = if cfg.highlightFocusedColumn then "primary/0.58" else "primary"
-    return {
-      active = activeCol,
-      focused = "primary",
-      offscreen = colorWithAlpha("primary", cfg.offscreenAlpha),
-      inactive = colorWithAlpha("on_surface", cfg.inactiveAlpha),
-      empty = colorWithAlpha("on_surface", cfg.inactiveAlpha * 0.35),
-      urgent = "error",
-      urgentOff = "error/0.50",
-      overflowText = "on_surface_variant",
-    }
-  end
+  local activeBase = if cfg.useThemeColors then "primary" else cfg.activeColor
+  local focusedBase = if cfg.useThemeColors then "primary" else (if cfg.highlightFocusedColumn then cfg.focusedColor else cfg.activeColor)
+  local offBase = if cfg.useThemeColors then "primary" else cfg.offscreenColor
+  local inactiveBase = if cfg.useThemeColors then "on_surface" else cfg.inactiveColor
+  local urgentBase = if cfg.useThemeColors then "error" else cfg.urgentColor
+
+  local activeSlice = if cfg.useThemeColors and cfg.highlightFocusedColumn then "primary/0.58" else activeBase
 
   return {
-    active = cfg.activeColor,
-    focused = if cfg.highlightFocusedColumn then cfg.focusedColor else cfg.activeColor,
-    offscreen = colorWithAlpha(cfg.offscreenColor, cfg.offscreenAlpha),
-    inactive = colorWithAlpha(cfg.inactiveColor, cfg.inactiveAlpha),
-    empty = colorWithAlpha(cfg.inactiveColor, cfg.inactiveAlpha * 0.35),
-    urgent = cfg.urgentColor,
-    urgentOff = colorWithAlpha(cfg.urgentColor, 0.50),
-    overflowText = colorWithAlpha(cfg.inactiveColor, math.min(1.0, cfg.inactiveAlpha + 0.2)),
+    active = activeSlice,
+    focused = focusedBase,
+    offscreen = colorWithAlpha(offBase, cfg.offscreenAlpha),
+    inactive = colorWithAlpha(inactiveBase, cfg.inactiveAlpha),
+    empty = colorWithAlpha(inactiveBase, cfg.inactiveAlpha * 0.35),
+    urgent = urgentBase,
+    urgentOff = colorWithAlpha(urgentBase, 0.50),
+    overflowText = if cfg.useThemeColors then "on_surface_variant" else colorWithAlpha(inactiveBase, math.min(1.0, cfg.inactiveAlpha + 0.2)),
+
+    -- Tile mode (icons inside tiles): tonal fills + crisp borders for legibility.
+    tileFocusedFill = colorWithAlpha(focusedBase, 0.34),
+    tileFocusedBorder = focusedBase,
+    tileActiveFill = colorWithAlpha(activeBase, 0.20),
+    tileActiveBorder = colorWithAlpha(activeBase, 0.58),
+    tileOffFill = colorWithAlpha(offBase, clamp(cfg.offscreenAlpha * 0.85, 0.06, 0.70)),
+    tileOffBorder = colorWithAlpha(offBase, clamp(cfg.offscreenAlpha + 0.14, 0.14, 0.85)),
+    tileInactiveFill = colorWithAlpha(inactiveBase, clamp(cfg.inactiveAlpha * 0.28, 0.08, 0.60)),
+    tileInactiveBorder = colorWithAlpha(inactiveBase, clamp(cfg.inactiveAlpha * 0.58, 0.18, 0.85)),
+    tileInactiveOffFill = colorWithAlpha(inactiveBase, clamp(cfg.inactiveAlpha * 0.14, 0.05, 0.40)),
+    tileInactiveOffBorder = colorWithAlpha(inactiveBase, clamp(cfg.inactiveAlpha * 0.28, 0.10, 0.55)),
+    tileUrgentFill = colorWithAlpha(urgentBase, 0.34),
+    tileUrgentBorder = urgentBase,
   }
 end
 
@@ -131,9 +146,9 @@ local function sliceRadius(cornerStyle, h)
     return 0
   end
   if cornerStyle == "rounded" then
-    return math.min(2, h / 2)
+    return if h > 8 then math.min(4, h / 3) else math.min(2, h / 2)
   end
-  return h / 2
+  return if h > 8 then math.min(6, h * 0.32) else h / 2
 end
 
 local function resolveIconPath(appId, sizePx)
@@ -198,6 +213,24 @@ local function collectIcons(orderedWindows, groupIcons)
     end
   end
   return icons
+end
+
+local function columnMeta(cells, groupIcons)
+  local icons = collectIcons(cells, groupIcons)
+  local primaryWindowId = nil
+  local primaryTitle = nil
+  for _, c in ipairs(cells) do
+    if c.focused then
+      primaryWindowId = c.id
+      primaryTitle = c.title
+      break
+    end
+  end
+  if primaryWindowId == nil and #cells > 0 then
+    primaryWindowId = cells[1].id
+    primaryTitle = cells[1].title
+  end
+  return icons, primaryWindowId, primaryTitle
 end
 
 -- ── Layout normalization (viewport-relative x coordinates) ───────────────────
@@ -265,11 +298,15 @@ local function buildUmbrielRow(ws, allWindows, viewWidth, cfg)
         end
         table.insert(orderedWindows, c)
       end
+      local colIcons, primaryWinId, primaryTitle = columnMeta(cells, cfg.groupIcons)
       table.insert(columns, {
         x = minX,
         width = math.max(1, maxEnd - minX),
         focused = colFocused,
         urgent = colUrgent,
+        icons = colIcons,
+        primaryWindowId = primaryWinId,
+        primaryTitle = primaryTitle,
       })
     end
   elseif #nonScrolling > 0 then
@@ -291,6 +328,7 @@ local function buildUmbrielRow(ws, allWindows, viewWidth, cfg)
           if w.urgent then
             col.urgent = true
           end
+          table.insert(col._cells, w)
           merged = true
           break
         end
@@ -301,8 +339,16 @@ local function buildUmbrielRow(ws, allWindows, viewWidth, cfg)
           width = math.max(1, w.w),
           focused = w.focused,
           urgent = w.urgent,
+          _cells = { w },
         })
       end
+    end
+    for _, col in ipairs(columns) do
+      local colIcons, primaryWinId, primaryTitle = columnMeta(col._cells, cfg.groupIcons)
+      col.icons = colIcons
+      col.primaryWindowId = primaryWinId
+      col.primaryTitle = primaryTitle
+      col._cells = nil
     end
   end
 
@@ -321,11 +367,15 @@ local function buildUmbrielRow(ws, allWindows, viewWidth, cfg)
         anyUrgent = true
       end
     end
+    local colIcons, primaryWinId, primaryTitle = columnMeta(floating, cfg.groupIcons)
     table.insert(columns, {
       x = 0,
       width = viewWidth,
       focused = anyFocused,
       urgent = anyUrgent,
+      icons = colIcons,
+      primaryWindowId = primaryWinId,
+      primaryTitle = primaryTitle,
     })
   end
 
@@ -421,11 +471,15 @@ local function buildNiriRow(ws, allWindows, viewWidth, cfg)
       end
       table.insert(orderedWindows, c)
     end
+    local colIcons, primaryWinId, primaryTitle = columnMeta(cells, cfg.groupIcons)
     local entry = {
       x = x,
       width = math.max(1, width),
       focused = colFocused,
       urgent = colUrgent,
+      icons = colIcons,
+      primaryWindowId = primaryWinId,
+      primaryTitle = primaryTitle,
     }
     if colFocused then
       focusedCol = entry
@@ -449,7 +503,16 @@ local function buildNiriRow(ws, allWindows, viewWidth, cfg)
         anyUrgent = true
       end
     end
-    local entry = { x = 0, width = viewWidth, focused = anyFocused, urgent = anyUrgent }
+    local colIcons, primaryWinId, primaryTitle = columnMeta(floating, cfg.groupIcons)
+    local entry = {
+      x = 0,
+      width = viewWidth,
+      focused = anyFocused,
+      urgent = anyUrgent,
+      icons = colIcons,
+      primaryWindowId = primaryWinId,
+      primaryTitle = primaryTitle,
+    }
     if anyFocused then
       focusedCol = entry
     end
@@ -473,6 +536,9 @@ local function buildNiriRow(ws, allWindows, viewWidth, cfg)
       width = col.width,
       focused = col.focused,
       urgent = col.urgent,
+      icons = col.icons,
+      primaryWindowId = col.primaryWindowId,
+      primaryTitle = col.primaryTitle,
     })
     if i == 1 or relX < minX then
       minX = relX
@@ -597,6 +663,7 @@ local function workspaceTooltip(row)
   return noctalia.tr("tooltip.workspace", { name = row.name, count = row.windowCount })
 end
 
+-- Thin slice minimap track (used when icons are off or placed beside slices).
 local function buildSliceTrack(row, stripWidth, barHeight, reachLeft, scale, bandStart, bandEnd, cfg, pal)
   local rad = sliceRadius(cfg.cornerStyle, barHeight)
   local children = {}
@@ -643,7 +710,6 @@ local function buildSliceTrack(row, stripWidth, barHeight, reachLeft, scale, ban
         local onW = onEnd - onStart
 
         if onW < 1.5 then
-          -- Entire segment is off-screen (slivers under 1.5px are rounding).
           table.insert(children, ui.box({
             key = "seg_" .. tostring(idx),
             width = segW,
@@ -701,6 +767,186 @@ local function buildSliceTrack(row, stripWidth, barHeight, reachLeft, scale, ban
   }, children)
 end
 
+-- Expanded tile track with app icons rendered directly inside each column tile.
+local function buildTileTrack(row, stripWidth, tileH, effIconSize, reachLeft, scale, bandStart, bandEnd, cfg, pal)
+  local rad = sliceRadius(cfg.cornerStyle, tileH)
+  local tileGap = if cfg.columnGap > 0 then math.max(2, cfg.columnGap) else 0
+  local children = {}
+  local cursor = 0
+
+  for idx, col in ipairs(row.columns) do
+    local segStart = clamp((reachLeft + col.x) * scale, cursor, stripWidth)
+    local rawEnd = (reachLeft + col.x + col.width) * scale - tileGap
+    local segEnd = clamp(math.max(segStart + 2, rawEnd), segStart, stripWidth)
+    local segW = segEnd - segStart
+
+    if segW >= 1 then
+      local gapBefore = segStart - cursor
+      if gapBefore >= 0.5 then
+        table.insert(children, ui.box({ width = gapBefore, height = tileH }))
+      end
+
+      local onStart = math.max(segStart, bandStart)
+      local onEnd = math.min(segEnd, bandEnd)
+      local isOnScreen = (onEnd - onStart) >= 1.5
+
+      local tileFill
+      local tileBorder
+      if col.urgent then
+        tileFill = pal.tileUrgentFill
+        tileBorder = pal.tileUrgentBorder
+      elseif row.active then
+        if isOnScreen then
+          if cfg.highlightFocusedColumn and col.focused then
+            tileFill = pal.tileFocusedFill
+            tileBorder = pal.tileFocusedBorder
+          else
+            tileFill = pal.tileActiveFill
+            tileBorder = pal.tileActiveBorder
+          end
+        else
+          tileFill = pal.tileOffFill
+          tileBorder = pal.tileOffBorder
+        end
+      else
+        if isOnScreen then
+          tileFill = pal.tileInactiveFill
+          tileBorder = pal.tileInactiveBorder
+        else
+          tileFill = pal.tileInactiveOffFill
+          tileBorder = pal.tileInactiveOffBorder
+        end
+      end
+
+      local colIcons = col.icons or {}
+      local padX = if segW >= 16 then 4 else 2
+      local padY = if tileH >= 14 then 4 else 2
+      local innerW = math.max(0, segW - padX)
+      local innerH = math.max(0, tileH - padY)
+
+      local tileChildren = {}
+      local multiClickable = false
+
+      if innerW >= 6 and innerH >= 6 and #colIcons > 0 then
+        local iconSz = math.min(effIconSize, math.floor(innerH))
+        local fitCount = math.floor((innerW + 1) / (iconSz + 1))
+        local showCount
+        if fitCount >= 1 then
+          showCount = math.min(#colIcons, cfg.maxIcons, fitCount)
+        else
+          showCount = 1
+          iconSz = math.floor(innerW)
+        end
+
+        multiClickable = showCount > 1
+
+        for j = 1, showCount do
+          local item = colIcons[j]
+          local isFocusedItem = item.focused and row.active
+          local op = 1.0
+          if not cfg.dimUnfocusedIcons then
+            op = if isOnScreen then 1.0 else 0.72
+          elseif isFocusedItem and isOnScreen then
+            op = 1.0
+          elseif row.active and isOnScreen then
+            op = 0.78
+          elseif row.active then
+            op = 0.52
+          elseif isOnScreen then
+            op = 0.72
+          else
+            op = 0.45
+          end
+
+          local itemClick = if multiClickable
+            then function()
+              if item.windowId ~= nil then
+                focusWindow(item.windowId)
+              else
+                switchToWorkspace(row)
+              end
+            end
+            else nil
+
+          local iconPath = resolveIconPath(item.appId, iconSz)
+          if iconPath ~= nil and iconPath ~= "" then
+            table.insert(tileChildren, ui.image({
+              key = "tic_" .. tostring(item.windowId or j),
+              path = iconPath,
+              width = iconSz,
+              height = iconSz,
+              fit = "contain",
+              opacity = op,
+              tooltip = if multiClickable then item.title else nil,
+              onClick = itemClick,
+            }))
+          else
+            local glyphNode = ui.glyph({
+              key = "tgl_" .. tostring(item.windowId or j),
+              name = "app-window",
+              size = math.max(6, iconSz - 2),
+              color = if isFocusedItem then pal.focused else pal.inactive,
+              opacity = op,
+            })
+            if multiClickable then
+              table.insert(tileChildren, ui.row({
+                key = "tgw_" .. tostring(item.windowId or j),
+                align = "center",
+                tooltip = item.title,
+                onClick = itemClick,
+              }, { glyphNode }))
+            else
+              table.insert(tileChildren, glyphNode)
+            end
+          end
+        end
+      end
+
+      local tileTip = if type(col.primaryTitle) == "string" and col.primaryTitle ~= ""
+        then col.primaryTitle
+        else workspaceTooltip(row)
+
+      local tileClick = function()
+        if col.primaryWindowId ~= nil then
+          focusWindow(col.primaryWindowId)
+        else
+          switchToWorkspace(row)
+        end
+      end
+
+      table.insert(children, ui.row({
+        key = "tile_" .. tostring(idx),
+        width = segW,
+        height = tileH,
+        fill = tileFill,
+        border = tileBorder,
+        borderWidth = 1,
+        radius = rad,
+        gap = 1,
+        align = "center",
+        justify = "center",
+        tooltip = tileTip,
+        onClick = tileClick,
+      }, tileChildren))
+
+      cursor = segEnd
+    end
+  end
+
+  local tail = stripWidth - cursor
+  if tail >= 0.5 then
+    table.insert(children, ui.box({ width = tail, height = tileH }))
+  end
+
+  return ui.row({
+    width = stripWidth,
+    height = tileH,
+    gap = 0,
+    align = "center",
+  }, children)
+end
+
+-- App icon row placed beside a slice strip (used when icon_placement == "beside").
 local function buildIconNodes(row, effIconSize, cfg, pal)
   local nodes = {}
   local limit = math.min(#row.icons, cfg.maxIcons)
@@ -830,7 +1076,7 @@ local function render()
   local bandStart = reachLeft * scale
   local bandEnd = (reachLeft + viewWidth) * scale
 
-  -- Fit plain rows and expanded icon rows comfortably inside the bar thickness.
+  -- Fit plain rows and expanded icon/tile rows comfortably inside bar thickness.
   local iconRows = 0
   for _, r in ipairs(rows) do
     if rowShowsIcons(r, cfg) then
@@ -850,23 +1096,41 @@ local function render()
     end
   end
 
+  local insideMode = cfg.iconPlacement == "inside"
   local effIconSize = cfg.iconSize
+  local tileH = sliceH
+
   if not vertical and iconRows > 0 then
     local reserved = cfg.rowGap * math.max(0, #rows - 1) + plainRows * sliceH
     local perIconRow = math.floor((maxAvail - reserved) / iconRows)
-    effIconSize = clamp(perIconRow, 8, cfg.iconSize)
+    if insideMode then
+      local tilePad = if perIconRow >= 14 then 4 else 2
+      effIconSize = clamp(perIconRow - tilePad, 6, cfg.iconSize)
+      tileH = clamp(effIconSize + tilePad, sliceH, math.max(sliceH, perIconRow))
+    else
+      effIconSize = clamp(perIconRow, 8, cfg.iconSize)
+    end
   elseif vertical then
-    effIconSize = clamp(stripWidth - 2, 10, cfg.iconSize)
+    effIconSize = clamp(stripWidth - 4, 8, cfg.iconSize)
+    tileH = math.max(sliceH, effIconSize + 4)
   end
 
   local iconGap = if effIconSize <= 10 then 2 else 3
   local rowNodes = {}
 
   for idx, r in ipairs(rows) do
-    local track = buildSliceTrack(r, stripWidth, sliceH, reachLeft, scale, bandStart, bandEnd, cfg, pal)
     local showsIcons = rowShowsIcons(r, cfg)
 
-    if showsIcons then
+    if showsIcons and insideMode then
+      local tileTrack = buildTileTrack(r, stripWidth, tileH, effIconSize, reachLeft, scale, bandStart, bandEnd, cfg, pal)
+      table.insert(rowNodes, ui.row({
+        key = "ws_" .. tostring(r.id or idx),
+        gap = 0,
+        align = "center",
+        height = tileH,
+      }, { tileTrack }))
+    elseif showsIcons then
+      local track = buildSliceTrack(r, stripWidth, sliceH, reachLeft, scale, bandStart, bandEnd, cfg, pal)
       local iconNodes = buildIconNodes(r, effIconSize, cfg, pal)
       if vertical then
         table.insert(rowNodes, ui.column({
@@ -889,6 +1153,7 @@ local function render()
         }))
       end
     else
+      local track = buildSliceTrack(r, stripWidth, sliceH, reachLeft, scale, bandStart, bandEnd, cfg, pal)
       table.insert(rowNodes, ui.row({
         key = "ws_" .. tostring(r.id or idx),
         gap = 0,

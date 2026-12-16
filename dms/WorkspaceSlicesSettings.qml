@@ -17,13 +17,25 @@ PluginSettings {
             id: appIconsSetting
             settingKey: "appIcons"
             label: "Show app icons"
-            description: "Expand workspace rows to display application icons alongside their slice strip"
+            description: "Which workspaces expand to display application icons (inside tiles or beside slices)"
             options: [
-                { label: "Active workspace", value: "active" },
+                { label: "Current workspace", value: "active" },
                 { label: "All workspaces", value: "all" },
                 { label: "None (slices only)", value: "none" }
             ]
             defaultValue: "active"
+        }
+
+        SelectionSetting {
+            visible: appIconsSetting.value !== "none"
+            settingKey: "iconPlacement"
+            label: "Icon placement"
+            description: "Place app icons directly inside each column tile or alongside the slice strip"
+            options: [
+                { label: "Inside tiles", value: "inside" },
+                { label: "Beside slices", value: "beside" }
+            ]
+            defaultValue: "beside"
         }
 
         SliderSetting {
@@ -155,7 +167,7 @@ PluginSettings {
             description: "Horizontal width of the minimap slice area"
             defaultValue: 64
             minimum: 36
-            maximum: 160
+            maximum: 240
             unit: "px"
         }
 
