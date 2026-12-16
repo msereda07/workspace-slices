@@ -1,0 +1,13 @@
+{
+    "id": "workspaceSlices",
+    "name": "Workspace Slices",
+    "description": "Scrolling-layout workspace minimap with viewport-aligned stacked slices, optional expanded app icons, and customizable colors and geometry",
+    "version": "1.0.0",
+    "author": "msereda07",
+    "icon": "view_day",
+    "type": "widget",
+    "capabilities": ["dankbar-widget", "workspaces"],
+    "component": "./dms/WorkspaceSlices.qml",
+    "settings": "./dms/WorkspaceSlicesSettings.qml",
+    "permissions": ["settings_read", "settings_write"]
+}

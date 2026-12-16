@@ -1,0 +1,10 @@
+[[plugin]]
+id = "msereda07/workspace-slices"
+name = "Workspace Slices"
+version = "1.0.0"
+author = "msereda07"
+license = "MIT"
+icon = "layout-rows"
+description = "Scrolling-layout workspace minimap with viewport-aligned stacked slices, optional expanded app icons, and customizable colors and geometry."
+plugin_api = 54
+tags = ["workspaces", "bar", "umbriel", "niri", "scrolling"]
